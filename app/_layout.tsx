@@ -1,15 +1,18 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import * as Notifications from 'expo-notifications';
 import { queryClient } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/authStore';
 import { useCommunityStore } from '@/store/communityStore';
 import { getProfile } from '@/lib/api/profiles';
 import { getJoinedCommunities } from '@/lib/api/communities';
+import { registerForPushNotifications } from '@/lib/notifications';
 import '../global.css';
 
 function AuthGate() {
@@ -17,6 +20,7 @@ function AuthGate() {
   const segments = useSegments();
   const { session, loading, setSession, setProfile, setLoading } = useAuthStore();
   const { setJoinedCommunities, joinedCommunities, clear: clearCommunity } = useCommunityStore();
+  const notificationListener = useRef<Notifications.EventSubscription | undefined>(undefined);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, newSession) => {
@@ -30,6 +34,8 @@ function AuthGate() {
           ]);
           setProfile(profile);
           setJoinedCommunities(communities);
+          // Register for push notifications after sign-in
+          registerForPushNotifications(newSession.user.id);
         } catch {
           // profile may not exist yet on first sign-in — trigger will create it
         }
@@ -40,7 +46,20 @@ function AuthGate() {
       setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    // Handle notification taps (deep link to screen)
+    notificationListener.current = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as any;
+      if (data?.screen === 'announcement' && data?.announcementId) {
+        router.push(`/(app)/(announcements)/${data.announcementId}`);
+      } else if (data?.screen === 'event' && data?.eventId) {
+        router.push(`/(app)/(events)/${data.eventId}`);
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+      notificationListener.current?.remove();
+    };
   }, []);
 
   useEffect(() => {

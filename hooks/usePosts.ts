@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { QK } from '@/constants/queryKeys';
 import * as postsApi from '@/lib/api/posts';
 import { useAuth } from './useAuth';
@@ -18,11 +18,9 @@ export function usePosts(communityId: string) {
 
 export function usePost(postId: string) {
   const { user } = useAuth();
-  return useInfiniteQuery({
+  return useQuery({
     queryKey: QK.posts.detail(postId),
     queryFn: () => postsApi.getPost(postId, user?.id ?? ''),
-    initialPageParam: 0,
-    getNextPageParam: () => undefined,
     enabled: !!postId && !!user,
   });
 }
@@ -74,11 +72,9 @@ export function useComments(postId: string) {
   const qc = useQueryClient();
   const { user } = useAuth();
 
-  const query = useInfiniteQuery({
+  const query = useQuery({
     queryKey: QK.posts.comments(postId),
     queryFn: () => postsApi.getComments(postId),
-    initialPageParam: 0,
-    getNextPageParam: () => undefined,
     enabled: !!postId,
   });
 

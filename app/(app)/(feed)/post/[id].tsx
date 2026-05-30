@@ -24,8 +24,7 @@ export default function PostDetailScreen() {
     enabled: !!id && !!user,
   });
 
-  const { data: commentsData, add: addComment } = useComments(id);
-  const comments = commentsData?.pages.flat() ?? [];
+  const { data: comments = [], add: addComment } = useComments(id);
 
   function handleLike() {
     if (!post) return;
